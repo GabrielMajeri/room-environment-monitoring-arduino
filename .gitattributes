@@ -1,0 +1,2 @@
+# Automatically detect text files and normalize line endings upon commit
+* text=auto eol=lf
