@@ -19,4 +19,4 @@ This repository contains the C++ source code for an IoT room environment monitor
 
 - [Adafruit BME280 library](https://github.com/adafruit/Adafruit_BME280_Library)
 
-- Collected measurements are stored in an [InfluxDB v3](https://www.influxdata.com/) instance on my [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/)
+- Collected measurements are stored in a [VictoriaMetrics](https://victoriametrics.com/) instance on my [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/)

@@ -28,7 +28,7 @@ void setup()
 // By default, connects over I2C
 Adafruit_BME280 bme280;
 WiFiClient wifiClient;
-HttpClient httpClient = HttpClient(wifiClient, INFLUXDB_HOST, INFLUXDB_PORT);
+HttpClient httpClient = HttpClient(wifiClient, VICTORIAMETRICS_HOST, VICTORIAMETRICS_PORT);
 
 void initWiFi()
 {
@@ -145,16 +145,18 @@ void loop()
     const auto ip_address = WiFi.localIP().toString();
     printf("My IP address: %s\n", ip_address.c_str());
 
-    puts("Making POST request to InfluxDB server...");
+    puts("Making POST request to VictoriaMetrics server...");
 
-    snprintf(lineBuffer, sizeof(lineBuffer), "environment,room=bedroom temperature=%f,pressure=%f,humidity=%f %lu", temperature, pressure, humidity, getTime());
+    snprintf(
+        lineBuffer, sizeof(lineBuffer),
+        "environment,room=" ROOM_NAME " temperature=%f,pressure=%f,humidity=%f %lu",
+        temperature, pressure, humidity, getTime());
     String postData = String(lineBuffer);
 
     httpClient.beginRequest();
-    httpClient.post("/api/v3/write_lp?db=" INFLUXDB_DATABASE_NAME);
-    httpClient.sendHeader("Content-Type", "application/x-www-form-urlencoded");
+    httpClient.post("/api/v2/write");
+    httpClient.sendHeader("Content-Type", "text/plain");
     httpClient.sendHeader("Content-Length", postData.length());
-    httpClient.sendHeader("Authorization", "Bearer " INFLUXDB_AUTH_TOKEN);
     httpClient.beginBody();
     httpClient.print(postData);
     httpClient.endRequest();
