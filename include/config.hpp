@@ -1,0 +1,17 @@
+#pragma once
+
+#include <cstdint>
+#include <ctime>
+
+constexpr std::uint8_t I2C_SDA_PIN = 1;
+constexpr std::uint8_t I2C_SCL_PIN = 2;
+constexpr std::uint8_t SENSOR_I2C_ADDRESS = 0x76;
+constexpr std::uint32_t SAMPLE_INTERVAL_MS = 1'000;
+constexpr std::uint32_t UPLOAD_INTERVAL_MS = 10'000;
+constexpr std::uint32_t WIFI_RETRY_INTERVAL_MS = 10'000;
+constexpr std::uint32_t SENSOR_RETRY_INTERVAL_MS = 5'000;
+constexpr std::uint32_t HTTP_RESPONSE_TIMEOUT_MS = 5'000;
+constexpr std::time_t EARLIEST_VALID_EPOCH = 1767225600; // 2026-01-01
+
+constexpr size_t ROOM_TAG_BUFFER_SIZE = 64;
+constexpr size_t LINE_BUFFER_SIZE = 256;
