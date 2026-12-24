@@ -16,3 +16,9 @@ constexpr std::time_t EARLIEST_VALID_EPOCH = 1767225600; // 2026-01-01
 
 constexpr size_t ROOM_TAG_BUFFER_SIZE = 64;
 constexpr size_t LINE_BUFFER_SIZE = 256;
+
+constexpr std::uint16_t WEB_SERVER_PORT = 80;
+constexpr size_t LOG_RING_CAPACITY = 40;
+constexpr size_t LOG_LINE_MAX_LENGTH = 128;
+constexpr std::uint32_t WEB_TASK_STACK_BYTES = 8192;
+constexpr std::uint32_t WEB_TASK_POLL_DELAY_MS = 10;

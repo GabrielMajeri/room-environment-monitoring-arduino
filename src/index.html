@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Environment Monitor</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #11161d; color: #e6edf3; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  .sub { color: #8b949e; font-size: .9rem; margin-bottom: 1.25rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: .85rem 1rem; }
+  .label { color: #8b949e; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+  .value { font-size: 1.45rem; font-weight: 600; margin-top: .2rem; }
+  .small { font-size: 1rem; }
+  .ok { color: #3fb950; }
+  .warn { color: #f85149; }
+  .toolbar { display: flex; gap: .75rem; align-items: center; margin-bottom: .5rem; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: .35rem .7rem; cursor: pointer; }
+  button:hover { background: #30363d; }
+  a { color: #58a6ff; text-decoration: none; font-size: .9rem; }
+  pre { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: .85rem; overflow-x: auto; max-height: 55vh; font-size: .82rem; line-height: 1.4; margin: 0; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h1 id="title">ESP32 Environment Monitor</h1>
+  <div class="sub" id="meta">Loading...</div>
+  <div class="grid">
+    <div class="card"><div class="label">Temperature</div><div class="value" id="temp">--</div></div>
+    <div class="card"><div class="label">Pressure</div><div class="value" id="pres">--</div></div>
+    <div class="card"><div class="label">Humidity</div><div class="value" id="hum">--</div></div>
+    <div class="card"><div class="label">Sensor</div><div class="value small" id="sensor">--</div></div>
+    <div class="card"><div class="label">WiFi RSSI</div><div class="value small" id="rssi">--</div></div>
+    <div class="card"><div class="label">Last Upload</div><div class="value small" id="upload">--</div></div>
+    <div class="card"><div class="label">Free Heap</div><div class="value small" id="heap">--</div></div>
+    <div class="card"><div class="label">Uptime</div><div class="value small" id="uptime">--</div></div>
+  </div>
+  <div class="toolbar">
+    <strong>Recent Logs</strong>
+    <button id="toggle">Pause</button>
+    <button id="refresh">Refresh</button>
+    <a href="/status">/status</a>
+    <a href="/logs">/logs</a>
+  </div>
+  <pre id="logs">Loading...</pre>
+<script>
+  let paused = false;
+  const el = (id) => document.getElementById(id);
+  const fmtUptime = (ms) => {
+    const s = Math.floor(ms / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (d ? d + "d " : "") + String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + ":" + String(sec).padStart(2,"0");
+  };
+  async function update() {
+    try {
+      const [sRes, lRes] = await Promise.all([fetch("/status", {cache:"no-store"}), fetch("/logs", {cache:"no-store"})]);
+      const s = await sRes.json();
+      el("title").textContent = "ESP32 Monitor - " + s.room;
+      el("meta").textContent = s.hostname + ".local (" + s.ip + ") | NTP: " + (s.ntpSynced ? "synced" : "pending");
+      if (s.hasSample) {
+        el("temp").textContent = s.temperature.toFixed(2) + " \u00b0C";
+        el("pres").textContent = s.pressureHpa.toFixed(2) + " hPa";
+        el("hum").textContent = s.humidity.toFixed(2) + " %";
+      }
+      el("sensor").textContent = s.sensorReady ? "Ready" + (s.hasSample ? " (" + (s.sampleAgeMs/1000).toFixed(1) + "s ago)" : "") : "Retrying";
+      el("sensor").className = "value small " + (s.sensorReady ? "ok" : "warn");
+      el("rssi").textContent = s.wifiConnected ? s.rssi + " dBm" : "Disconnected";
+      el("rssi").className = "value small " + (s.wifiConnected ? "ok" : "warn");
+      if (s.hasUploadAttempt) {
+        const ok = s.lastHttpStatus >= 200 && s.lastHttpStatus < 300;
+        el("upload").textContent = "HTTP " + s.lastHttpStatus + " (" + (s.uploadAgeMs/1000).toFixed(1) + "s ago)";
+        el("upload").className = "value small " + (ok ? "ok" : "warn");
+      } else {
+        el("upload").textContent = "None yet";
+        el("upload").className = "value small";
+      }
+      el("heap").textContent = (s.freeHeap / 1024).toFixed(1) + " KB";
+      el("uptime").textContent = fmtUptime(s.uptimeMs);
+      const logs = el("logs");
+      const atBottom = logs.scrollHeight - logs.scrollTop - logs.clientHeight < 32;
+      logs.textContent = await lRes.text();
+      if (atBottom) logs.scrollTop = logs.scrollHeight;
+    } catch (e) {
+      el("meta").textContent = "Connection error: " + e;
+    }
+  }
+  el("toggle").onclick = () => { paused = !paused; el("toggle").textContent = paused ? "Resume" : "Pause"; };
+  el("refresh").onclick = update;
+  update();
+  setInterval(() => { if (!paused) update(); }, 2000);
+</script>
+</body>
+</html>

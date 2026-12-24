@@ -14,6 +14,7 @@ This repository contains the C++ source code for an IoT room environment monitor
   - [Arduino WiFi library](https://docs.arduino.cc/libraries/wifi/)
   - [Arduino HTTP Client library](https://github.com/arduino-libraries/ArduinoHttpClient)
   - [Arduino Over-the-Air library](https://docs.arduino.cc/arduino-cloud/sketches-editor/upload-over-the-air/) for OTA code updates
+  - [Arduino WebServer](https://github.com/espressif/arduino-esp32/blob/master/libraries/WebServer/src/WebServer.h)
 
 - [Bosch BME280 humidity sensor](https://www.bosch-sensortec.com/en/products/environmental-sensors/humidity-sensors-bme280), which can also provide pressure and temperature readings
   (I've got the version from [itbrainpower.net](https://itbrainpower.net/sensors/BME280)), connected over [I2C](https://en.wikipedia.org/wiki/I2C)
