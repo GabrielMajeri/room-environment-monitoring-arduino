@@ -70,21 +70,26 @@ static bool escapeInfluxTagValue(const char *input, char *output, size_t outputS
   return true;
 }
 
-/// @brief Initializes the I2C bus and the BME280 sensor.
+/// @brief Initializes (or resets) the I2C bus and the BME280 sensor.
 /// @return `true` if both the I2C bus and the BME280 sensor were successfully initialized; `false` otherwise.
 static bool initI2C()
 {
+  if (i2cStarted)
+  {
+    puts("Resetting I2C bus...");
+    Wire.end();
+    i2cStarted = false;
+    delay(10);
+  }
+
+  puts("Initializing I2C bus...");
+  i2cStarted = Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_CLOCK_HZ);
   if (!i2cStarted)
   {
-    puts("Initializing I2C bus...");
-    i2cStarted = Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, 100000);
-    if (!i2cStarted)
-    {
-      puts("Failed to initialize I2C bus.");
-      return false;
-    }
-    puts("I2C bus initialized.");
+    puts("Failed to initialize I2C bus.");
+    return false;
   }
+  puts("I2C bus initialized.");
 
   if (!bme280.begin(SENSOR_I2C_ADDRESS, &Wire))
   {
@@ -96,11 +101,20 @@ static bool initI2C()
   return true;
 }
 
+/// @brief Checks whether a BME280 reading is finite and within the sensor's rated operating range.
+static bool isValidReading(float temperature, float pressure, float humidity)
+{
+  return isfinite(temperature) && isfinite(pressure) && isfinite(humidity) &&
+         temperature >= -40.0F && temperature <= 85.0F &&
+         pressure >= 30000.0F && pressure <= 110000.0F &&
+         humidity >= 0.0F && humidity <= 100.0F;
+}
+
 /// @brief Initializes the WiFi connection and sets up NTP time synchronization.
 static void initWiFi()
 {
   puts("Setting up WiFi station...");
-  WiFi.setHostname("ESP32-S3 @ " ROOM_NAME);
+  WiFi.setHostname("ESP32-WROOM-32." ROOM_NAME);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(HOME_NETWORK_SSID, HOME_NETWORK_PASSWORD);
@@ -198,6 +212,8 @@ static void sendMeasurement(float temperature, float pressure, float humidity)
 
 void setup()
 {
+  Serial.begin(115200);
+
   httpClient.setHttpResponseTimeout(HTTP_RESPONSE_TIMEOUT_MS);
 
   roomNameValid = escapeInfluxTagValue(ROOM_NAME, escapedRoomName, sizeof(escapedRoomName));
@@ -244,9 +260,10 @@ void loop()
   const float temperature = bme280.readTemperature();
   const float pressure = bme280.readPressure();
   const float humidity = bme280.readHumidity();
-  if (isnan(temperature) || isnan(pressure) || isnan(humidity))
+  if (!isValidReading(temperature, pressure, humidity))
   {
-    puts("Failed to read from BME280 sensor; will retry initialization.");
+    printf("Invalid BME280 reading (T=%f C, P=%f hPa, H=%f %%). Will retry initialization.\n",
+           temperature, pressure / 100.0F, humidity);
     sensorReady = false;
     lastSensorAttemptMillis = now;
     delay(10);

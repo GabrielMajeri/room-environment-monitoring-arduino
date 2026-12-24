@@ -3,8 +3,9 @@
 #include <cstdint>
 #include <ctime>
 
-constexpr std::uint8_t I2C_SDA_PIN = 1;
-constexpr std::uint8_t I2C_SCL_PIN = 2;
+constexpr std::uint8_t I2C_SDA_PIN = 21;
+constexpr std::uint8_t I2C_SCL_PIN = 22;
+constexpr std::uint32_t I2C_CLOCK_HZ = 50'000;
 constexpr std::uint8_t SENSOR_I2C_ADDRESS = 0x76;
 constexpr std::uint32_t SAMPLE_INTERVAL_MS = 1'000;
 constexpr std::uint32_t UPLOAD_INTERVAL_MS = 1'000;
