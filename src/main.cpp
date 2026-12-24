@@ -114,7 +114,7 @@ static bool isValidReading(float temperature, float pressure, float humidity)
 static void initWiFi()
 {
   puts("Setting up WiFi station...");
-  WiFi.setHostname("ESP32-WROOM-32." ROOM_NAME);
+  WiFi.setHostname("ESP32-WROOM-32-" ROOM_NAME);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(HOME_NETWORK_SSID, HOME_NETWORK_PASSWORD);
@@ -147,7 +147,7 @@ static void maintainWiFi(uint32_t now)
   if (!connected && now - lastWifiAttemptMillis >= WIFI_RETRY_INTERVAL_MS)
   {
     puts("Retrying WiFi connection...");
-    WiFi.begin(HOME_NETWORK_SSID, HOME_NETWORK_PASSWORD);
+    WiFi.reconnect();
     lastWifiAttemptMillis = now;
   }
 }
