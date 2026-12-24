@@ -1,8 +1,10 @@
 #include <Adafruit_BME280.h>
 #include <Arduino.h>
 #include <ArduinoHttpClient.h>
+#include <ArduinoOTA.h>
 #include <WiFi.h>
 #include <WiFiGeneric.h>
+#include <cctype>
 
 #include "config.hpp"
 
@@ -18,11 +20,13 @@ static HttpClient httpClient(wifiClient, VICTORIAMETRICS_HOST, VICTORIAMETRICS_P
 
 static char escapedRoomName[ROOM_TAG_BUFFER_SIZE];
 static char lineBuffer[LINE_BUFFER_SIZE];
+static char deviceHostname[64];
 
 static bool i2cStarted = false;
 static bool sensorReady = false;
 static bool roomNameValid = false;
 static bool wasWifiConnected = false;
+static bool otaStarted = false;
 static uint32_t lastSensorAttemptMillis = 0;
 static uint32_t lastWifiAttemptMillis = 0;
 static uint32_t lastSampleMillis = 0;
@@ -110,11 +114,110 @@ static bool isValidReading(float temperature, float pressure, float humidity)
          humidity >= 0.0F && humidity <= 100.0F;
 }
 
+/// @brief Builds a valid lowercase DNS/mDNS hostname from a prefix and room name.
+static void buildHostname(const char *prefix, const char *roomName, char *output, size_t outputSize)
+{
+  if (output == nullptr || outputSize == 0)
+  {
+    return;
+  }
+
+  size_t length = 0;
+  auto appendChar = [&](char c)
+  {
+    if (length + 1 < outputSize)
+    {
+      output[length++] = c;
+    }
+  };
+
+  for (const char *p = prefix; p != nullptr && *p != '\0'; ++p)
+  {
+    appendChar(static_cast<char>(std::tolower(static_cast<unsigned char>(*p))));
+  }
+
+  if (roomName != nullptr && *roomName != '\0')
+  {
+    if (length > 0 && output[length - 1] != '-')
+    {
+      appendChar('-');
+    }
+
+    for (const char *p = roomName; *p != '\0'; ++p)
+    {
+      const unsigned char uc = static_cast<unsigned char>(*p);
+      if (std::isalnum(uc))
+      {
+        appendChar(static_cast<char>(std::tolower(uc)));
+      }
+      else if (length > 0 && output[length - 1] != '-')
+      {
+        appendChar('-');
+      }
+    }
+  }
+
+  while (length > 0 && output[length - 1] == '-')
+  {
+    --length;
+  }
+
+  output[length] = '\0';
+}
+
+/// @brief Configures and starts the ArduinoOTA listener (called once WiFi connects).
+static void initOTA()
+{
+  ArduinoOTA.setHostname(deviceHostname);
+  ArduinoOTA.setPassword(OTA_PASSWORD);
+
+  ArduinoOTA.onStart([]()
+                     { puts("OTA update started."); });
+  ArduinoOTA.onEnd([]()
+                   { puts("\nOTA update complete; rebooting..."); });
+  ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
+                        {
+    if (total > 0)
+    {
+      printf("OTA progress: %u%%\r", (progress * 100U) / total);
+    } });
+  ArduinoOTA.onError([](ota_error_t error)
+                     {
+    printf("\nOTA error [%u]: ", static_cast<unsigned int>(error));
+    switch (error)
+    {
+    case OTA_AUTH_ERROR:
+      puts("Auth Failed");
+      break;
+    case OTA_BEGIN_ERROR:
+      puts("Begin Failed");
+      break;
+    case OTA_CONNECT_ERROR:
+      puts("Connect Failed");
+      break;
+    case OTA_RECEIVE_ERROR:
+      puts("Receive Failed");
+      break;
+    case OTA_END_ERROR:
+      puts("End Failed");
+      break;
+    default:
+      puts("Unknown Error");
+      break;
+    } });
+
+  ArduinoOTA.begin();
+  otaStarted = true;
+  printf("OTA ready at %s.local\n", deviceHostname);
+}
+
 /// @brief Initializes the WiFi connection and sets up NTP time synchronization.
 static void initWiFi()
 {
+  buildHostname("esp32-wroom-32", ROOM_NAME, deviceHostname, sizeof(deviceHostname));
+
   puts("Setting up WiFi station...");
-  WiFi.setHostname("ESP32-WROOM-32-" ROOM_NAME);
+  WiFi.setHostname(deviceHostname);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(HOME_NETWORK_SSID, HOME_NETWORK_PASSWORD);
@@ -137,6 +240,10 @@ static void maintainWiFi(uint32_t now)
     printf("Signal strength (RSSI): %d dBm\n", WiFi.RSSI());
     const String ipAddress = WiFi.localIP().toString();
     printf("My IP address: %s\n", ipAddress.c_str());
+    if (!otaStarted)
+    {
+      initOTA();
+    }
   }
   else if (!connected && wasWifiConnected)
   {
@@ -235,6 +342,12 @@ void loop()
   const uint32_t now = millis();
   // Ensure WiFi is still connected and attempt to reconnect if necessary
   maintainWiFi(now);
+
+  // Handle OTA requests before any early returns so sensor faults can't block updates
+  if (otaStarted)
+  {
+    ArduinoOTA.handle();
+  }
 
   // Check if the sensor is ready; if not, attempt to initialize it again after a retry interval
   if (!sensorReady)

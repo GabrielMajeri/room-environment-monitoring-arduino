@@ -10,3 +10,5 @@
 
 #define VICTORIAMETRICS_HOST "example"
 #define VICTORIAMETRICS_PORT 8428
+
+#define OTA_PASSWORD "example"
